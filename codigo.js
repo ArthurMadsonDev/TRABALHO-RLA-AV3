@@ -179,3 +179,109 @@ function removerLivro() {
     remover(livDisponivel, p); remover(livVezes, p);
     return "Livro removido.";
 }
+
+function emprestar() {
+    if (usuCodigo.length == 0 || livCodigo.length == 0) return "Cadastre usuario e livro primeiro.";
+    console.log(listarUsuarios());
+    let codigoUsuario = numero("Codigo do usuario:", 1, 9999);
+    let pu = buscar(usuCodigo, codigoUsuario);
+    if (pu == -1) return "Usuario nao encontrado.";
+    console.log(listarLivros());
+    let codigoLivro = numero("Codigo do livro:", 1, 9999);
+    let pl = buscar(livCodigo, codigoLivro);
+    if (pl == -1) return "Livro nao encontrado.";
+
+    let quantidade = ativos(codigoUsuario, empUsuario, empDevolvido);
+    if (usuBloqueado[pu] == true) return "Usuario bloqueado.";
+    if (livDisponivel[pl] == false) return "Livro ja esta emprestado.";
+    if (usuTipo[pu] == "visitante" && livGenero[pl] == "Tecnico")
+        return "Visitante nao pode pegar livro tecnico.";
+    if ((usuTipo[pu] == "professor" && quantidade >= 5) ||
+        (usuTipo[pu] != "professor" && quantidade >= 3)) return "Limite de emprestimos atingido.";
+
+    let p = empUsuario.length;
+    empUsuario[p] = codigoUsuario; empLivro[p] = codigoLivro;
+    empDias[p] = 0; empMulta[p] = 0; empDevolvido[p] = false;
+    livDisponivel[pl] = false; livVezes[pl]++;
+    return "Emprestimo realizado. Prazo: " + prazo(usuTipo[pu]) + " dias.";
+}
+
+function devolver() {
+    if (contar(empDevolvido, false) == 0) return "Nao ha emprestimos pendentes.";
+    console.log("EMPRESTIMOS PENDENTES");
+    for (let i = 0; i < empUsuario.length; i++)
+        if (empDevolvido[i] == false) console.log((i + 1) + " - Usuario: " + empUsuario[i] + " | Livro: " + empLivro[i]);
+
+    let numeroEmprestimo = numero("Numero do emprestimo:", 1, empUsuario.length);
+    let p = numeroEmprestimo - 1;
+    if (empDevolvido[p] == true) return "Esse emprestimo ja foi devolvido.";
+    let dias = numero("Quantos dias ficou com o livro?", 1, 365);
+    let pu = buscar(usuCodigo, empUsuario[p]);
+    let pl = buscar(livCodigo, empLivro[p]);
+    let valor = multa(dias, prazo(usuTipo[pu]));
+    empDias[p] = dias; empMulta[p] = valor; empDevolvido[p] = true;
+    livDisponivel[pl] = true; usuMulta[pu] += valor;
+    if (dias > prazo(usuTipo[pu])) usuAtrasos[pu]++;
+
+    let resposta = "Livro devolvido. Multa: R$ " + valor;
+    if (usuMulta[pu] > 30 || usuAtrasos[pu] >= 3) {
+        usuBloqueado[pu] = true;
+        resposta += "\nUsuario bloqueado por multas ou atrasos.";
+    }
+    return resposta;
+}
+
+function relatorio() {
+    let devolvidos = contar(empDevolvido, true);
+    let totalMultas = somar(empMulta), totalDias = somar(empDias);
+    let s = "RELATORIO\n\nLIVROS POR GENERO\n";
+    s += "Romance: " + contar(livGenero, "Romance") + "\n";
+    s += "Tecnico: " + contar(livGenero, "Tecnico") + "\n";
+    s += "Infantil: " + contar(livGenero, "Infantil") + "\n";
+    s += "Outros: " + contar(livGenero, "Outros") + "\n\nUSUARIOS POR TIPO\n";
+    s += "Alunos: " + contar(usuTipo, "aluno") + "\n";
+    s += "Professores: " + contar(usuTipo, "professor") + "\n";
+    s += "Visitantes: " + contar(usuTipo, "visitante") + "\n";
+    s += "Bloqueados: " + contar(usuBloqueado, true) + "\n\n";
+    s += "Emprestimos: " + empUsuario.length + "\nDevolvidos: " + devolvidos + "\nTotal de multas: R$ " + totalMultas + "\n";
+    if (devolvidos > 0) {
+        s += "Media de multas: R$ " + (totalMultas / devolvidos) + "\n";
+        s += "Media de dias com o livro: " + (totalDias / devolvidos) + "\n";
+    }
+    if (livCodigo.length > 0) {
+        let p = maior(livVezes);
+        if (livVezes[p] > 0)
+            s += "Livro mais emprestado: " + livTitulo[p] + " (" + livVezes[p] + " vezes)\n";
+        else s += "Nenhum livro foi emprestado ainda.\n";
+    }
+    if (usuCodigo.length > 0) {
+        let pMaior = maior(usuMulta), pMenor = menor(usuMulta);
+        if (usuMulta[pMaior] > 0) {
+            s += "Maior multa: " + usuNome[pMaior] + " - R$ " + usuMulta[pMaior] + "\n";
+            s += "Menor multa positiva: " + usuNome[pMenor] + " - R$ " + usuMulta[pMenor] + "\n";
+        } else s += "Nenhum usuario possui multa.\n";
+    }
+    return s;
+}
+
+let opcao = -1;
+while (opcao != 0) {
+    opcao = numero("BIBLIOTECA\n1 - Cadastrar usuario\n2 - Listar usuarios\n3 - Alterar usuario\n" +
+        "4 - Remover usuario\n5 - Cadastrar livro\n6 - Listar livros\n7 - Remover livro\n" +
+        "8 - Emprestar livro\n9 - Devolver livro\n10 - Relatorio\n0 - Sair", 0, 10);
+    let resposta = "";
+    switch (opcao) {
+        case 1: resposta = cadastrarUsuario(); break;
+        case 2: resposta = listarUsuarios(); break;
+        case 3: resposta = alterarUsuario(); break;
+        case 4: resposta = removerUsuario(); break;
+        case 5: resposta = cadastrarLivro(); break;
+        case 6: resposta = listarLivros(); break;
+        case 7: resposta = removerLivro(); break;
+        case 8: resposta = emprestar(); break;
+        case 9: resposta = devolver(); break;
+        case 10: resposta = relatorio(); break;
+        case 0: resposta = "Saindo do sistema..."; break;
+    }
+    console.log(resposta);
+}
